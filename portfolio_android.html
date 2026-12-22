@@ -357,6 +357,14 @@ table.tbl td.wrap{white-space:normal; text-align:left}
 .toast.err{background:#991b1b}
 .toast.ok{background:#115e59}
 
+.live-line{display:flex; flex-wrap:wrap; gap:3px 8px; align-items:baseline; padding:7px 0; border-top:1px solid #f1f5f9; font-size:11.5px; line-height:1.45}
+.live-line:first-child{border-top:0}
+.live-line .tag{font-size:9px; font-weight:800; padding:2px 6px; border-radius:999px; letter-spacing:.3px; text-transform:uppercase}
+.live-line .tag.ok{background:var(--green-bg); color:var(--green)}
+.live-line .tag.err{background:var(--red-bg); color:var(--red)}
+.live-line b{font-weight:800}
+.live-line .msg{flex:1; min-width:120px}
+.live-line small{color:var(--muted); width:100%; font-size:10px}
 .note-card{background:#f8fafc; border:1px solid var(--line); box-shadow:none}
 .note-card p{font-size:10.5px; color:var(--muted); line-height:1.55}
 .warn-box{background:#fffbeb; border:1px solid #fde68a; color:#92400e; border-radius:12px; padding:9px 11px; font-size:11px; line-height:1.5; margin-bottom:10px}
@@ -944,11 +952,11 @@ window.PF_SEED = {"meta":{"kaynak":"Alım Satım Bilgileri.xlsm","asOf":"2026-12
   const fmtNum = E.fmtNum, fmtTL = E.fmtTL, fmtPct = E.fmtPct, fmtPctSigned = E.fmtPctSigned,
     fmtSignedTL = E.fmtSignedTL, fmtCompact = E.fmtCompact, fmtBirim = E.fmtBirim, fmtDate = E.fmtDate,
     fmtDateShort = E.fmtDateShort, esc = E.esc, signClass = E.signClass, round = E.round, round2 = E.round2,
-    round4 = E.round4, parseNum = E.parseNum, fmtInput = E.fmtInput, fmtTime = E.fmtTime, todayISO = E.todayISO,
+    round4 = E.round4, round6 = E.round6, parseNum = E.parseNum, fmtInput = E.fmtInput, fmtTime = E.fmtTime, todayISO = E.todayISO,
     fxOn = E.fxOn, inflFactor = E.inflFactor, TUR_AD = E.TUR_AD, TUR_SIRA = E.TUR_SIRA, SINIFLAR = E.SINIFLAR;
   const P = E.P;
   const STORE_KEY = 'pf_excel_pwa_v1';
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.0.1';
   const ALIM_KOM_ORANI = E.ALIM_KOM_ORANI;
   const el = function (id) { return document.getElementById(id); };
 
@@ -961,6 +969,7 @@ window.PF_SEED = {"meta":{"kaynak":"Alım Satım Bilgileri.xlsm","asOf":"2026-12
     if (!s || typeof s !== 'object') s = {};
     if (!s.fiyatlar || typeof s.fiyatlar !== 'object') s.fiyatlar = {};
     if (!Array.isArray(s.kayitlar)) s.kayitlar = [];
+    if (!s.ayarlar || typeof s.ayarlar !== 'object') s.ayarlar = {};
     return s;
   }
   let STORE = loadStore();
@@ -1591,10 +1600,23 @@ window.PF_SEED = {"meta":{"kaynak":"Alım Satım Bilgileri.xlsm","asOf":"2026-12
       (fiyatOverride ? '<div class="btn-row"><button class="btn danger sm" data-action="prices-reset">Tüm Fiyatları Excel Değerlerine Sıfırla</button></div>' : '') +
     '</div>';
 
-    html += '<div class="card"><h2>Canlı Fiyat (Opsiyonel)</h2>' +
-      '<p class="small muted" style="margin-bottom:8px">BIST hisseleri (Yahoo Finance), USD/TRY, EUR/TRY ve ons altın (gram altına çevrilir) internetten çekilir. Fon ve BES fiyatları otomatik gelmez; bunları elle güncelleyebilirsiniz. Veri kaynağına erişilemezse mevcut fiyatlar korunur.</p>' +
-      '<button class="btn primary block" data-action="live-refresh"' + (refreshing ? ' disabled' : '') + '>' + (refreshing ? 'Fiyatlar çekiliyor…' : 'Piyasa Fiyatlarını Çek') + '</button>' +
-    '</div>';
+    const ll = (STORE.ayarlar && STORE.ayarlar.lastLive) || null;
+    let live = '<div class="card"><h2>Canlı Fiyat (Opsiyonel)</h2>' +
+      '<p class="small muted" style="margin-bottom:9px">Fiyatlar birden fazla internet kaynağından çekilir: BIST hisseleri için Yahoo Finance (CORS proxy yedekli), dolar/euro için open.er-api.com ve Frankfurter, altın için finans.truncgil.com ve gold-api.com. Fon ve BES fiyatları otomatik gelmez; elle güncellenir. Kaynaklara ulaşılamazsa mevcut fiyatlar korunur.</p>' +
+      '<label class="field"><span>Özel CORS proxy (isteğe bağlı)</span><input id="proxy-input" type="text" value="' + esc((STORE.ayarlar && STORE.ayarlar.proxy) || '') + '" placeholder="https://sizin-proxy.workers.dev/?url=" autocomplete="off" spellcheck="false"><span class="hint">Ağınız proxy sitelerini engelliyorsa kendi proxy adresinizi yazabilirsiniz. Adresin sonuna hedef adres eklenir; {url} yazarsanız oraya yerleştirilir. Boş bırakmanız yeterlidir.</span></label>' +
+      '<button class="btn primary block" data-action="live-refresh"' + (refreshing ? ' disabled' : '') + '>' + (refreshing ? 'Fiyatlar çekiliyor…' : 'Piyasa Fiyatlarını Çek') + '</button>';
+    if (ll) {
+      live += '<div class="divider"></div><p class="small muted" style="margin-bottom:2px"><b>Son deneme:</b> ' + fmtTime(ll.zaman) + ' · ' + (ll.ok ? 'güncelleme yapıldı' : 'başarısız') + '</p>';
+      if (ll.satirlar && ll.satirlar.length) {
+        ll.satirlar.forEach(function (r) {
+          live += '<div class="live-line"><span class="tag ' + (r.ok ? 'ok' : 'err') + '">' + (r.ok ? 'OK' : 'Hata') + '</span><b>' + esc(r.grup) + '</b><span class="msg">' + esc(r.mesaj || '') + '</span>' + (r.detay ? '<small>Kaynak: ' + esc(r.detay) + '</small>' : '') + '</div>';
+        });
+      } else if (ll.hata) {
+        live += '<div class="warn-box">' + esc(ll.hata) + '</div>';
+      }
+    }
+    live += '<p class="small muted" style="margin-top:9px">Not: <b>portfolio_android.html</b> dosyasını telefonun dosya yöneticisinden yerel dosya olarak açtıysanız bazı tarayıcılar internet isteklerini engelleyebilir. Bu durumda uygulamayı bir web adresinden (HTTPS) açmayı deneyin veya fiyatları elle güncelleyin.</p></div>';
+    html += live;
 
     html += '<div class="card"><h2>Veri Yedeği</h2>' +
       '<p class="small muted" style="margin-bottom:8px">Elle eklediğiniz işlem/temettüler ve güncellediğiniz fiyatlar tarayıcıda saklanır. Başka cihaza taşımak veya yedeklemek için JSON kullanabilirsiniz.</p>' +
@@ -1925,90 +1947,314 @@ window.PF_SEED = {"meta":{"kaynak":"Alım Satım Bilgileri.xlsm","asOf":"2026-12
   }
 
   /* ------------------------------------------------------------------
-     Canlı fiyat (Yahoo Finance, CORS proxy yedekli)
+     Canlı fiyat: çok kaynaklı (doğrudan CORS dostu API'ler + Yahoo/CORS proxy)
   ------------------------------------------------------------------ */
+  function fetchTimeout(url, ms, opts) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(function () { ctrl.abort(); }, ms);
+    const o = Object.assign({ signal: ctrl.signal, cache: 'no-store' }, opts || {});
+    return fetch(url, o).then(function (resp) {
+      clearTimeout(timer);
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      return resp;
+    }, function (err) { clearTimeout(timer); throw err; });
+  }
+  function customProxyUrl(p, u) {
+    const e = encodeURIComponent(u);
+    if (p.indexOf('{url}') >= 0) return p.replace('{url}', e);
+    if (/[?&][^=]*=$/.test(p)) return p + e;
+    if (p.indexOf('?') >= 0) return p + '&url=' + e;
+    return p + '?url=' + e;
+  }
+  function proxyTemplates(quick) {
+    const list = [];
+    const custom = String((STORE.ayarlar && STORE.ayarlar.proxy) || '').split(/[\n,;]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+    custom.forEach(function (p) { list.push(function (u) { return customProxyUrl(p, u); }); });
+    list.push(function (u) { return u; });
+    list.push(function (u) { return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u); });
+    list.push(function (u) { return 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u); });
+    list.push(function (u) { return 'https://corsproxy.io/?url=' + encodeURIComponent(u); });
+    if (quick) return list;
+    list.push(function (u) { return 'https://api.allorigins.win/get?url=' + encodeURIComponent(u); });
+    list.push(function (u) { return 'https://proxy.corsfix.com/?' + u; });
+    list.push(function (u) { return 'https://api.cors.lol/?url=' + encodeURIComponent(u); });
+    return list;
+  }
+  function firstSuccess(promises, timeoutMs) {
+    return new Promise(function (resolve, reject) {
+      let pending = promises.length, lastErr = null, done = false;
+      if (!pending) { reject(new Error('deneme yok')); return; }
+      let timer = null;
+      if (timeoutMs) timer = setTimeout(function () { if (!done) { done = true; reject(new Error('zaman aşımı')); } }, timeoutMs);
+      function fail(err) {
+        if (err) lastErr = err;
+        if (done) return;
+        if (--pending === 0) { done = true; if (timer) clearTimeout(timer); reject(lastErr || new Error('erişilemedi')); }
+      }
+      promises.forEach(function (p) {
+        Promise.resolve(p).then(function (v) {
+          if (done) return;
+          if (v !== undefined && v !== null) { done = true; if (timer) clearTimeout(timer); resolve(v); }
+          else fail(new Error('boş yanıt'));
+        }, fail);
+      });
+    });
+  }
+  function extractJson(text) {
+    let js = JSON.parse(text);
+    if (js && typeof js.contents === 'string' && !js.spark && !js.chart && !js.rates && js.price === undefined) {
+      try { js = JSON.parse(js.contents); } catch (e) { /* ham içerik */ }
+    }
+    return js;
+  }
+  async function fetchJsonDirect(url, ms) {
+    const resp = await fetchTimeout(url, ms || 9000);
+    return extractJson(await resp.text());
+  }
+  async function fetchJsonVia(url, ms, templates) {
+    const tpls = templates || proxyTemplates(false);
+    const attempts = tpls.map(function (tpl, idx) {
+      return (async function () {
+        const resp = await fetchTimeout(tpl(url), ms || 11000);
+        const js = extractJson(await resp.text());
+        if (!js || typeof js !== 'object') throw new Error('geçersiz yanıt');
+        return { js: js, via: idx };
+      })();
+    });
+    return firstSuccess(attempts, (ms || 11000) + 1500);
+  }
+  async function fetchJsonSmart(url, ms) {
+    try { return await fetchJsonDirect(url, ms || 9000); }
+    catch (e) {
+      const r = await fetchJsonVia(url, ms ? ms + 1000 : 10000, proxyTemplates(true));
+      return r.js;
+    }
+  }
+  function lastCloseFromChart(js) {
+    const res = js && js.chart && js.chart.result && js.chart.result[0];
+    if (!res) return null;
+    let price = res.meta ? res.meta.regularMarketPrice : null;
+    if (price === null || price === undefined) {
+      const closes = (res.indicators && res.indicators.quote && res.indicators.quote[0] && res.indicators.quote[0].close) || [];
+      for (let j = closes.length - 1; j >= 0; j--) { if (closes[j] !== null && closes[j] !== undefined) { price = closes[j]; break; } }
+    }
+    return (price !== null && price !== undefined && isFinite(price)) ? Number(price) : null;
+  }
+  async function fetchYahooChartQuote(sym, ms) {
+    const base = '/v8/finance/chart/' + encodeURIComponent(sym) + '?range=5d&interval=1d';
+    const attempts = [
+      (async function () { const p = lastCloseFromChart(await fetchJsonSmart('https://query1.finance.yahoo.com' + base, ms || 9000)); if (p === null) throw new Error('fiyat yok'); return p; })(),
+      (async function () { const p = lastCloseFromChart(await fetchJsonSmart('https://query2.finance.yahoo.com' + base, ms || 9000)); if (p === null) throw new Error('fiyat yok'); return p; })()
+    ];
+    return firstSuccess(attempts, (ms || 9000) + 3500);
+  }
+  function parseSparkPrices(js, out) {
+    const results = (js && js.spark && (js.spark.result || (js.spark.response && js.spark.response.result))) || [];
+    results.forEach(function (item) {
+      const symbol = item.symbol || item.requestSymbol;
+      const responses = Array.isArray(item.response) ? item.response : [item.response];
+      const resp = responses.find(function (x) { return !!x; }) || {};
+      const meta = resp.meta || item.meta || {};
+      let price = meta.regularMarketPrice;
+      if (price === null || price === undefined) {
+        const closes = (resp.indicators && resp.indicators.quote && resp.indicators.quote[0] && resp.indicators.quote[0].close) || resp.close || [];
+        for (let j = closes.length - 1; j >= 0; j--) { if (closes[j] !== null && closes[j] !== undefined) { price = closes[j]; break; } }
+      }
+      if (symbol && price !== null && price !== undefined && isFinite(price)) out[String(symbol)] = Number(price);
+    });
+  }
+  async function fetchYahooSpark(symbols, ms) {
+    const out = {};
+    for (let i = 0; i < symbols.length; i += 12) {
+      const chunk = symbols.slice(i, i + 12);
+      const qs = '/v8/finance/spark?symbols=' + chunk.map(encodeURIComponent).join(',') + '&range=5d&interval=1d';
+      try {
+        const js = await firstSuccess([
+          fetchJsonSmart('https://query1.finance.yahoo.com' + qs, ms || 10000),
+          fetchJsonSmart('https://query2.finance.yahoo.com' + qs, ms || 10000)
+        ], (ms || 10000) + 2500);
+        parseSparkPrices(js, out);
+      } catch (e) { /* sonraki parça */ }
+    }
+    return out;
+  }
+  function parseTruncgil(js) {
+    const out = { kaynak: 'finans.truncgil.com' };
+    function read(v) {
+      if (v === null || v === undefined) return null;
+      if (typeof v === 'number') return isFinite(v) ? v : null;
+      if (typeof v === 'string') { const n = parseNum(v.replace(/%/g, '')); return n > 0 ? n : null; }
+      if (typeof v === 'object') {
+        const keys = ['Satış', 'Satis', 'Alış', 'Alis', 'sales', 'buying', 'price', 'value'];
+        for (let i = 0; i < keys.length; i++) {
+          if (v[keys[i]] !== undefined && v[keys[i]] !== null && v[keys[i]] !== '') { const n = read(v[keys[i]]); if (n > 0) return n; }
+        }
+      }
+      return null;
+    }
+    if (!js || typeof js !== 'object') return out;
+    const keys = Object.keys(js);
+    ['USD', 'EUR'].forEach(function (code) {
+      const exact = keys.find(function (k) { return k.toUpperCase() === code; });
+      if (exact) { const n = read(js[exact]); if (n > 0) out[code === 'USD' ? 'usd' : 'eur'] = n; }
+    });
+    keys.forEach(function (k) {
+      const ku = k.toUpperCase();
+      if (!out.usd && /^USD/.test(ku)) { const n = read(js[k]); if (n > 0) out.usd = n; }
+      if (!out.eur && /^EUR/.test(ku)) { const n = read(js[k]); if (n > 0) out.eur = n; }
+      if (!out.gram && /GRAM/.test(ku) && /ALT/.test(ku)) { const n = read(js[k]); if (n > 0) out.gram = n; }
+    });
+    return out;
+  }
+  async function fetchStocks(stocks) {
+    const syms = stocks.map(function (c) { return c + '.IS'; });
+    let raw = {};
+    try { raw = await fetchYahooSpark(syms, 10000); } catch (e) { /* chart yedekler */ }
+    const missing = syms.filter(function (s) { return raw[s] === undefined; });
+    let chartOk = 0;
+    if (missing.length) {
+      const quick = proxyTemplates(true);
+      const queue = missing.slice();
+      async function worker() {
+        while (queue.length) {
+          const sym = queue.shift();
+          try {
+            const url = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(sym) + '?range=5d&interval=1d';
+            const r = await fetchJsonVia(url, 9000, quick);
+            const p = lastCloseFromChart(r.js);
+            if (p > 0) { raw[sym] = p; chartOk++; }
+          } catch (e) { /* atla */ }
+        }
+      }
+      await Promise.all([worker(), worker(), worker(), worker()]);
+    }
+    const found = {};
+    stocks.forEach(function (kod) { const v = raw[kod + '.IS']; if (v > 0) found[kod] = round(v, 6); });
+    return { found: found, chartOk: chartOk };
+  }
+
   async function fetchMarketPrices() {
     if (navigator.onLine === false) throw new Error('İnternet bağlantısı yok');
     const stocks = CALC.assets.filter(function (a) { return a.tur === 'Hisse'; }).map(function (a) { return a.kod; });
-    const syms = stocks.map(function (c) { return c + '.IS'; }).concat(['USDTRY=X', 'EURTRY=X', 'GC=F']);
-    const proxies = [
-      function (u) { return u; },
-      function (u) { return 'https://corsproxy.io/?url=' + encodeURIComponent(u); },
-      function (u) { return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u); },
-      function (u) { return 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u); }
-    ];
-    async function fetchJSON(url) {
-      let lastErr = null;
-      for (let i = 0; i < proxies.length; i++) {
-        try {
-          const ctrl = new AbortController();
-          const timer = setTimeout(function () { ctrl.abort(); }, 9000);
-          const resp = await fetch(proxies[i](url), { signal: ctrl.signal, headers: { 'Accept': 'application/json,text/plain,*/*' } });
-          clearTimeout(timer);
-          if (!resp.ok) throw new Error('HTTP ' + resp.status);
-          const txt = await resp.text();
-          return JSON.parse(txt);
-        } catch (e) { lastErr = e; }
-      }
-      throw lastErr || new Error('Veri kaynağına ulaşılamadı');
-    }
-    function parseSpark(js, out) {
-      const results = (js && js.spark && (js.spark.result || (js.spark.response && js.spark.response.result))) || [];
-      results.forEach(function (item) {
-        const symbol = item.symbol || item.requestSymbol;
-        const responses = Array.isArray(item.response) ? item.response : [item.response];
-        const resp = responses.find(function (x) { return !!x; }) || {};
-        const meta = resp.meta || item.meta || {};
-        let price = meta.regularMarketPrice;
-        if (price === null || price === undefined) {
-          const closes = (resp.indicators && resp.indicators.quote && resp.indicators.quote[0] && resp.indicators.quote[0].close) || resp.close || [];
-          for (let j = closes.length - 1; j >= 0; j--) { if (closes[j] !== null && closes[j] !== undefined) { price = closes[j]; break; } }
-        }
-        if (symbol && price !== null && price !== undefined && isFinite(price)) out[symbol] = Number(price);
-      });
-    }
-    const raw = {};
-    for (let i = 0; i < syms.length; i += 10) {
-      const chunk = syms.slice(i, i + 10);
-      const url = 'https://query1.finance.yahoo.com/v8/finance/spark?symbols=' + chunk.map(encodeURIComponent).join(',') + '&range=5d&interval=1d';
-      try { parseSpark(await fetchJSON(url), raw); } catch (e) { /* sonraki parça */ }
-    }
-    const missing = syms.filter(function (s) { return raw[s] === undefined; });
-    await Promise.all(missing.slice(0, 10).map(async function (sym) {
-      try {
-        const url = 'https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(sym) + '?range=5d&interval=1d';
-        const js = await fetchJSON(url);
-        const res = js && js.chart && js.chart.result && js.chart.result[0];
-        if (!res) return;
-        let price = res.meta && res.meta.regularMarketPrice;
-        const closes = (res.indicators && res.indicators.quote && res.indicators.quote[0] && res.indicators.quote[0].close) || [];
-        if (price === null || price === undefined) { for (let j = closes.length - 1; j >= 0; j--) { if (closes[j] !== null && closes[j] !== undefined) { price = closes[j]; break; } } }
-        if (price !== null && price !== undefined && isFinite(price)) raw[sym] = Number(price);
-      } catch (e) { /* yok say */ }
-    }));
     const prices = {};
-    stocks.forEach(function (kod) { const v = raw[kod + '.IS']; if (v > 0) prices[kod] = v; });
-    const usd = raw['USDTRY=X'], eur = raw['EURTRY=X'], gc = raw['GC=F'];
-    if (usd > 0) prices.USD = usd;
-    if (eur > 0) prices.EURO = eur;
-    if (gc > 0 && usd > 0) prices.XAU = gc * usd / 31.1034768;
+    const report = [];
+
+    // Kaynaklar paralel başlatılır
+    const truncgilPromise = (async function () {
+      try { return parseTruncgil(await fetchJsonSmart('https://finans.truncgil.com/today.json', 9000)); }
+      catch (e) { return { kaynak: 'finans.truncgil.com' }; }
+    })();
+    const stocksPromise = fetchStocks(stocks).catch(function () { return { found: {}, chartOk: 0 }; });
+
+    function parseErApi(js) {
+      if (js && js.rates && js.rates.TRY) {
+        const usd = Number(js.rates.TRY);
+        const eur = js.rates.EUR ? usd / Number(js.rates.EUR) : null;
+        if (usd > 0 && eur > 0) return { usd: usd, eur: eur, kaynak: 'open.er-api.com' };
+      }
+      throw new Error('geçersiz yanıt');
+    }
+    function parseFrankfurter(js, kaynak) {
+      if (js && js.rates && js.rates.TRY) {
+        const usd = Number(js.rates.TRY);
+        const eur = js.rates.EUR ? usd / Number(js.rates.EUR) : null;
+        if (usd > 0 && eur > 0) return { usd: usd, eur: eur, kaynak: kaynak };
+      }
+      throw new Error('geçersiz yanıt');
+    }
+    const fxAttempts = [
+      (async function () { return parseErApi(await fetchJsonSmart('https://open.er-api.com/v6/latest/USD', 8000)); })(),
+      (async function () { return parseFrankfurter(await fetchJsonSmart('https://api.frankfurter.app/latest?from=USD&to=TRY,EUR', 8000), 'frankfurter.app'); })(),
+      (async function () { return parseFrankfurter(await fetchJsonSmart('https://api.frankfurter.dev/v1/latest?base=USD&symbols=TRY,EUR', 8000), 'frankfurter.dev'); })(),
+      (async function () {
+        const both = await Promise.all([fetchYahooChartQuote('USDTRY=X', 9000), fetchYahooChartQuote('EURTRY=X', 9000)]);
+        if (both[0] > 0 && both[1] > 0) return { usd: both[0], eur: both[1], kaynak: 'Yahoo Finance' };
+        throw new Error('kur yok');
+      })(),
+      truncgilPromise.then(function (t) { if (t.usd > 0 && t.eur > 0) return { usd: t.usd, eur: t.eur, kaynak: t.kaynak }; throw new Error('kur yok'); })
+    ];
+    let fx = null;
+    try { fx = await firstSuccess(fxAttempts, 17000); } catch (e) { fx = null; }
+    const fxOk = !!(fx && fx.usd > 0 && fx.eur > 0);
+    if (fxOk) { prices.USD = round6(fx.usd); prices.EURO = round6(fx.eur); }
+    report.push({
+      grup: 'Döviz', ok: fxOk,
+      mesaj: fxOk ? ('1 $ = ' + fmtNum(fx.usd, 4) + ' ₺ · 1 € = ' + fmtNum(fx.eur, 4) + ' ₺') : 'Döviz kuru kaynaklarına ulaşılamadı',
+      detay: fxOk ? fx.kaynak : ''
+    });
+
+    // Altın: doğrudan TL/gram veren kaynak + ons USD × kur
+    let gold = null;
+    const goldAttempts = [
+      truncgilPromise.then(function (t) { if (t.gram > 0) return { gram: t.gram, kaynak: t.kaynak }; throw new Error('altın yok'); }),
+      (async function () {
+        if (!fxOk) throw new Error('kur yok');
+        const js = await fetchJsonSmart('https://api.gold-api.com/price/XAU', 8000);
+        const oz = Number(js && (js.price !== undefined ? js.price : js.ask));
+        if (!(oz > 0)) throw new Error('ons fiyatı yok');
+        return { gram: oz * fx.usd / 31.1034768, kaynak: 'gold-api.com + kur' };
+      })(),
+      (async function () {
+        if (!fxOk) throw new Error('kur yok');
+        const gc = await fetchYahooChartQuote('GC=F', 9000);
+        if (!(gc > 0)) throw new Error('ons yok');
+        return { gram: gc * fx.usd / 31.1034768, kaynak: 'Yahoo Finance (GC=F) + kur' };
+      })()
+    ];
+    try { gold = await firstSuccess(goldAttempts, 14000); } catch (e) { gold = null; }
+    const goldOk = !!(gold && gold.gram > 0);
+    if (goldOk) prices.XAU = round(gold.gram, 4);
+    report.push({
+      grup: 'Altın', ok: goldOk,
+      mesaj: goldOk ? ('1 gr = ' + fmtNum(gold.gram, 2) + ' ₺') : 'Altın fiyatı kaynaklarına ulaşılamadı',
+      detay: goldOk ? gold.kaynak : ''
+    });
+
+    const st = await stocksPromise;
+    Object.keys(st.found).forEach(function (kod) { prices[kod] = st.found[kod]; });
+    const foundKods = Object.keys(st.found);
+    const eksik = stocks.filter(function (k) { return foundKods.indexOf(k) < 0; });
+    report.push({
+      grup: 'Hisse', ok: foundKods.length > 0,
+      mesaj: foundKods.length + '/' + stocks.length + ' hisse güncellendi' + (eksik.length && foundKods.length ? ' (alınamayan: ' + eksik.join(', ') + ')' : ''),
+      detay: foundKods.length ? ('Yahoo Finance' + (st.chartOk ? ' · chart yedeği ' + st.chartOk : '')) : 'Yahoo Finance veya CORS proxy engellendi'
+    });
+
     const count = Object.keys(prices).length;
-    if (!count) throw new Error('Kaynak yanıt vermedi');
-    return { prices: prices, count: count };
+    if (!count) {
+      const err = new Error('Hiçbir kaynağa ulaşılamadı (internet yok veya ağ/CORS engeli)');
+      err.report = report;
+      throw err;
+    }
+    return { prices: prices, count: count, report: report };
   }
+
   async function refreshLive() {
     if (refreshing) return;
+    if (el('proxy-input')) { STORE.ayarlar.proxy = el('proxy-input').value.trim(); saveStore(); }
     refreshing = true;
     const spin = el('btn-refresh'); if (spin) spin.classList.add('spinning');
-    if (ui.page === 'ayarlar') { const b = document.querySelector('[data-action="live-refresh"]'); if (b) { b.disabled = true; b.textContent = 'Fiyatlar çekiliyor…'; } }
+    if (ui.page === 'ayarlar') {
+      const b = document.querySelector('[data-action="live-refresh"]');
+      if (b) { b.disabled = true; b.textContent = 'Fiyatlar çekiliyor… (birkaç saniye sürebilir)'; }
+    }
     try {
       const res = await fetchMarketPrices();
       const t = todayISO();
       Object.keys(res.prices).forEach(function (kod) { STORE.fiyatlar[kod] = { f: round(res.prices[kod], 6), t: t, k: 'canli' }; });
+      STORE.ayarlar.lastLive = { zaman: new Date().toISOString(), ok: true, satirlar: res.report };
       saveStore(); recalc(); renderAll();
-      toast(res.count + ' fiyat güncellendi (BIST / dolar / euro / altın). Fon ve BES fiyatları elle güncellenir.', 'ok');
+      const allOk = res.report.every(function (r) { return r.ok; });
+      const hisse = res.report.find(function (r) { return r.grup === 'Hisse'; });
+      if (allOk) {
+        toast(res.count + ' fiyat güncellendi: hisse, dolar, euro ve altın.', 'ok');
+      } else {
+        toast('Kısmen güncellendi: ' + (hisse ? hisse.mesaj : res.count + ' fiyat') + '. Ayrıntılar Ayarlar’da.', 'ok');
+      }
     } catch (e) {
-      toast('Canlı fiyat alınamadı: ' + (e && e.message ? e.message : 'bağlantı yok') + '. Mevcut fiyatlar korundu.', 'err');
+      STORE.ayarlar.lastLive = { zaman: new Date().toISOString(), ok: false, satirlar: (e && e.report) || [], hata: (e && e.message) || 'bağlantı yok' };
+      saveStore();
+      toast('Canlı fiyat alınamadı: ' + ((e && e.message) || 'bağlantı yok') + '. Mevcut fiyatlar korundu.', 'err');
     } finally {
       refreshing = false;
       if (spin) spin.classList.remove('spinning');
@@ -2038,7 +2284,7 @@ window.PF_SEED = {"meta":{"kaynak":"Alım Satım Bilgileri.xlsm","asOf":"2026-12
         const s = js && js.store ? js.store : js;
         if (!s || typeof s !== 'object' || !Array.isArray(s.kayitlar) || !s.fiyatlar || typeof s.fiyatlar !== 'object') throw new Error('Geçersiz yedek dosyası');
         if (!window.confirm('Mevcut değişiklikleriniz yedekteki verilerle değiştirilecek. Devam edilsin mi?')) return;
-        STORE = { fiyatlar: s.fiyatlar, kayitlar: s.kayitlar };
+        STORE = { fiyatlar: s.fiyatlar, kayitlar: s.kayitlar, ayarlar: (s.ayarlar && typeof s.ayarlar === 'object') ? s.ayarlar : {} };
         saveStore(); recalc(); renderAll();
         toast('Yedek geri yüklendi (' + STORE.kayitlar.length + ' elle kayıt)', 'ok');
       } catch (e) { toast('Yedek yüklenemedi: ' + e.message, 'err'); }
@@ -2085,6 +2331,7 @@ window.PF_SEED = {"meta":{"kaynak":"Alım Satım Bilgileri.xlsm","asOf":"2026-12
     const navs = document.querySelectorAll('.nav-btn');
     for (let i = 0; i < navs.length; i++) navs[i].classList.toggle('active', navs[i].getAttribute('data-tab') === name);
     const fab = el('fab'); if (fab) fab.classList.toggle('hidden', name === 'ayarlar');
+    if (name === 'ayarlar') renderAyarlar();
     window.scrollTo(0, 0);
   }
 
